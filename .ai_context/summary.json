@@ -1,0 +1,328 @@
+{
+  "project_name": "fluorite_chatapp",
+  "dependencies": [
+    "image",
+    "ramp",
+    "quartz",
+    "flowmango",
+    "serde_json",
+    "ureq",
+    "gif",
+    "serde"
+  ],
+  "file_tree": [
+    "Cargo.toml",
+    "ai_system.json",
+    "skills.json",
+    "src/",
+    "  src/chat_panel.rs",
+    "  src/code_highlight.rs",
+    "  src/config.rs",
+    "  src/input_field.rs",
+    "  src/lib.rs",
+    "  src/main.rs",
+    "  src/theme.rs",
+    "src/ai_system/",
+    "  src/ai_system/analyzer.rs",
+    "  src/ai_system/claude.rs",
+    "  src/ai_system/config.rs",
+    "  src/ai_system/context.rs",
+    "  src/ai_system/mod.rs",
+    "  src/ai_system/openai.rs",
+    "  src/ai_system/patches.rs",
+    "  src/ai_system/plan.rs",
+    "  src/ai_system/routing.rs",
+    "  src/ai_system/shell.rs",
+    "  src/ai_system/workspace.rs"
+  ],
+  "modules": [
+    {
+      "name": "Cargo.toml",
+      "file_path": "Cargo.toml",
+      "doc_comment": "",
+      "pub_items": []
+    },
+    {
+      "name": "ai_system.json",
+      "file_path": "ai_system.json",
+      "doc_comment": "",
+      "pub_items": []
+    },
+    {
+      "name": "skills.json",
+      "file_path": "skills.json",
+      "doc_comment": "",
+      "pub_items": []
+    },
+    {
+      "name": "src::ai_system::analyzer",
+      "file_path": "src/ai_system/analyzer.rs",
+      "doc_comment": "`cargo check` wrapper. Filters diagnostics to those inside the workspace so warnings from sibling crates in a parent workspace don't leak into prompts or auto-fix loops.",
+      "pub_items": [
+        "fn run_rust_analyzer",
+        "fn run_rust_analyzer_split"
+      ]
+    },
+    {
+      "name": "src::ai_system::claude",
+      "file_path": "src/ai_system/claude.rs",
+      "doc_comment": "Claude (Anthropic) client — used for new-file generation and as the escalation target when GPT can't complete an edit.",
+      "pub_items": [
+        "struct ClaudeMessage",
+        "struct ClaudeClient",
+        "fn with_key",
+        "fn with_model",
+        "fn complete",
+        "fn extract_code"
+      ]
+    },
+    {
+      "name": "src::ai_system::config",
+      "file_path": "src/ai_system/config.rs",
+      "doc_comment": "Configuration loaded from disk: `ai_system.json` (workspace + extras) and `skills.json` (routing actions & rules).",
+      "pub_items": [
+        "struct SkillAction",
+        "struct Skills",
+        "fn load",
+        "fn load_from",
+        "fn to_router_prompt",
+        "struct AiSystemConfig",
+        "fn load",
+        "fn load_from"
+      ]
+    },
+    {
+      "name": "src::ai_system::context",
+      "file_path": "src/ai_system/context.rs",
+      "doc_comment": "Workspace context caching.  On first use, scans the entire codebase and builds a structured summary (file tree, dependencies, public types, key functions). Stores it as JSON in `<workspace>/.ai_context/summary.json`. Subsequent runs load the cached summary and inject it into the router's system prompt so the model can answer questions like \"how does this app work\" with real data instead of hallucinations.",
+      "pub_items": [
+        "struct WorkspaceContext",
+        "struct ModuleSummary",
+        "fn ensure_context_cached",
+        "fn load_context"
+      ]
+    },
+    {
+      "name": "src::ai_system::mod",
+      "file_path": "src/ai_system/mod.rs",
+      "doc_comment": "AiSystem — multi-model orchestrator.  ┌─────────────────────────────────────────────────────────────────┐ │  ai_system.json                                                 │ │  {                                                              │ │    \"workspace\": \"/absolute/path/to/your/project/folder\",        │ │    \"include_extensions\": [\"rs\", \"toml\", \"md\"],                  │ │    \"system_prompt\": \"Optional extra instructions for all models\" │ │  }                                                              │ │                                                                 │ │  skills.json  (routing rules — edit without recompiling)        │ │  {                                                              │ │    \"actions\": [ { \"name\", \"description\", \"schema\", \"rules\" } ], │ │    \"global_rules\": [ \"...\" ]                                    │ │  }                                                              │ └─────────────────────────────────────────────────────────────────┘  USER MESSAGE SYNTAX ===================  Normal text: \"explain what the render loop does\"  Reference a file in the workspace with @: \"refactor @src/chat_panel.rs so the sync() method is smaller\"  Reference a folder (all matching files loaded): \"review all files in @src/ for unused imports\"  ESCALATION & PLAN FLOW ======================  poll_reply() can return one of these special strings:  __CLAUDE_ESCALATE__:<explanation> Router said `stuck`. Show user yes/no, then call escalate_to_claude() or dismiss_escalation().  __CLAUDE_CONFIRM__:<reason> GPT tried a `code` edit and gave up with STUCK. Ask the user whether to retry with Claude. Calls into the same escalate_to_claude() / dismiss_escalation() pair.  __PLAN_CONFIRM__:<plan summary> Router produced a multi-step plan. Show user yes/no, then call execute_plan() or dismiss_plan().",
+      "pub_items": [
+        "const ESCALATE_PREFIX",
+        "const CLAUDE_CONFIRM_PREFIX",
+        "const PLAN_CONFIRM_PREFIX",
+        "struct AiSystem",
+        "fn new",
+        "fn cancel",
+        "fn submit",
+        "fn poll_reply",
+        "fn poll_status",
+        "fn clear_status",
+        "fn escalate_to_claude",
+        "fn dismiss_escalation",
+        "fn execute_plan",
+        "fn dismiss_plan"
+      ]
+    },
+    {
+      "name": "src::ai_system::openai",
+      "file_path": "src/ai_system/openai.rs",
+      "doc_comment": "Minimal blocking OpenAI chat-completions client.  Cargo.toml dependencies:  [dependencies] ureq       = { version = \"3\", features = [\"json\"] } serde_json = \"1\"  The `json` feature is required for `send_json` and `read_json`.",
+      "pub_items": [
+        "struct ChatMessage",
+        "struct OpenAiClient",
+        "fn with_key",
+        "fn from_env",
+        "fn with_model",
+        "fn complete"
+      ]
+    },
+    {
+      "name": "src::ai_system::patches",
+      "file_path": "src/ai_system/patches.rs",
+      "doc_comment": "Parsing and application of patches returned by GPT, plus the Claude response parser that pulls multi-file fenced blocks out of escalation replies and writes them to disk.",
+      "pub_items": [
+        "struct Patch",
+        "fn parse_patches",
+        "fn apply_patches",
+        "fn save_claude_blocks"
+      ]
+    },
+    {
+      "name": "src::ai_system::plan",
+      "file_path": "src/ai_system/plan.rs",
+      "doc_comment": "Multi-step plans returned by the router. The orchestrator (in mod.rs) executes these one step at a time with cargo-check verification between file-touching steps.",
+      "pub_items": [
+        "enum PlanStep",
+        "fn label",
+        "fn kind",
+        "fn parse_plan_steps"
+      ]
+    },
+    {
+      "name": "src::ai_system::routing",
+      "file_path": "src/ai_system/routing.rs",
+      "doc_comment": "The router. Asks GPT to pick an action and parses the JSON reply.",
+      "pub_items": [
+        "enum Routing",
+        "fn route"
+      ]
+    },
+    {
+      "name": "src::ai_system::shell",
+      "file_path": "src/ai_system/shell.rs",
+      "doc_comment": "Sandboxed-ish shell command runner. Commands run with `current_dir` set to the workspace, but a guard layer (`vet_command`) rejects patterns that would obviously try to leave the workspace.",
+      "pub_items": [
+        "fn cap_output",
+        "fn sanitize_commands",
+        "fn vet_command",
+        "fn brief_shell_summary",
+        "fn run_shell_commands"
+      ]
+    },
+    {
+      "name": "src::ai_system::workspace",
+      "file_path": "src/ai_system/workspace.rs",
+      "doc_comment": "Workspace-relative file IO with strict path validation, plus the @-reference parser that pulls referenced files into the user message.",
+      "pub_items": [
+        "fn safe_workspace_path",
+        "fn read_workspace_file",
+        "fn write_workspace_file",
+        "fn read_workspace_folder",
+        "struct RefContext",
+        "fn resolve_refs"
+      ]
+    },
+    {
+      "name": "src::chat_panel",
+      "file_path": "src/chat_panel.rs",
+      "doc_comment": "Copilot-style chat panel with rounded boxes.  Perf model ==========  Event              | What runs                             | Allocates? -------------------|---------------------------------------|----------- scroll tick        | sync()                                | No window resize      | sync()                                | No (cache hit) add message        | rebuild_messages() then sync()        | Yes (once) first-ever build   | rebuild_messages() + rebuild_chrome() | Yes (once)  Layout ======  ┌─ outer container (x, y, w, h) ─────────────────────┐ │  CONTAINER_PADDING                                  │ │  ┌─ inner area ──────────────────────────────────┐  │ │  │  message list (scrollable)                     │  │ │  │  height = inner_h - INPUT_AREA_HEIGHT          │  │ │  │          - MESSAGE_INPUT_GAP                   │  │ │  ├─ MESSAGE_INPUT_GAP ───────────────────────────┤  │ │  │  ┌─ input wrapper ──────────────────────────┐ │  │ │  │  │  input field          [send/stop button]  │ │  │ │  │  └─────────────────────────────────────────-─┘ │  │ │  └────────────────────────────────────────────────┘  │ │  CONTAINER_PADDING                                  │ └─────────────────────────────────────────────────────┘",
+      "pub_items": [
+        "enum Role",
+        "struct Message",
+        "struct ChatPanel",
+        "fn new",
+        "fn input_handle",
+        "fn set_bounds",
+        "fn tick",
+        "fn on_mouse_move",
+        "fn on_mouse_down",
+        "fn on_scroll",
+        "fn on_key"
+      ]
+    },
+    {
+      "name": "src::code_highlight",
+      "file_path": "src/code_highlight.rs",
+      "doc_comment": "Lightweight syntax-aware tokenizer for chat messages.  Splits a message into a sequence of styled runs. Prose runs use the prose font (JetBrainsMono-Bold). Code runs — fenced ``` blocks and inline `` `code` `` spans — use the code font (JetBrainsMono-Regular) and are tokenized for Rust-flavored syntax: keywords, types, strings, numbers, comments, and punctuation each get their own color.  This is not a full lexer — it deliberately errs on the side of \"good-enough\" for chat preview, not strict correctness.",
+      "pub_items": [
+        "enum RunKind",
+        "struct StyledRun",
+        "fn prose_color",
+        "fn tokenize_message"
+      ]
+    },
+    {
+      "name": "src::config",
+      "file_path": "src/config.rs",
+      "doc_comment": "",
+      "pub_items": [
+        "const OPENAI_API_KEY",
+        "const ANTHROPIC_API_KEY"
+      ]
+    },
+    {
+      "name": "src::input_field",
+      "file_path": "src/input_field.rs",
+      "doc_comment": "Standalone themed multi-line text input field.  Drop into any quartz/ramp app. Depends only on quartz + the local `theme` module — no fluorite, no window manager.  ```ignore mod theme; mod input_field;  use theme::Theme; use input_field::{InputField, InputFieldConfig, key_to_string};  let mut field = InputField::from_theme( \"chat\", InputFieldConfig { min_rows: 1, max_rows: 5, ..Default::default() }, theme.clone(), ); field.set_bounds(cv, 200.0, 200.0, 560.0, 260.0);  // Wire canvas callbacks: //   cv.on_mouse_press(|cv, _b, p| field.on_mouse_down(cv, p)) //   cv.on_mouse_move (|cv, p|     field.on_mouse_move(cv, p)) //   cv.on_mouse_scroll(|cv, d|    field.on_scroll(cv, d, cv.mouse_position().unwrap_or_default())) //   cv.on_key_press  (|cv, k|     if let Some(n) = key_to_string(k) { field.on_key(cv, &n) }) //   cv.on_update     (|cv|        field.tick(cv)) ```  Features: - Blinking cursor, horizontal + vertical scroll, placeholder, password mode. - `on_change` and `on_submit` callbacks. - Home/End/arrow keys, PageUp/PageDown. - Multi-line auto-grow from `min_rows` to `max_rows`; beyond that, scrolls. - **Shift+Enter** inserts a newline, plain **Enter** submits. - Wheel scroll inside the field scrolls the visible rows.",
+      "pub_items": [
+        "struct InputFieldConfig",
+        "struct InputFieldHandle",
+        "fn value",
+        "fn set_value",
+        "fn current_bounds",
+        "fn focus",
+        "fn blur",
+        "fn is_focused",
+        "fn on_change",
+        "fn on_submit",
+        "struct InputField",
+        "fn new",
+        "fn from_theme",
+        "fn handle",
+        "fn set_theme",
+        "fn set_bounds",
+        "fn tick",
+        "fn on_mouse_down",
+        "fn on_mouse_move",
+        "fn on_scroll",
+        "fn on_key",
+        "fn unmount",
+        "fn key_to_string"
+      ]
+    },
+    {
+      "name": "src::lib",
+      "file_path": "src/lib.rs",
+      "doc_comment": "",
+      "pub_items": [
+        "struct App",
+        "fn new"
+      ]
+    },
+    {
+      "name": "src::main",
+      "file_path": "src/main.rs",
+      "doc_comment": "",
+      "pub_items": []
+    },
+    {
+      "name": "src::theme",
+      "file_path": "src/theme.rs",
+      "doc_comment": "Custom theme.  A minimal palette + metrics + font bundle. Cheap to clone (colors and metrics are `Copy`, fonts are `Arc`). Swap colors with `apply_hex` if you want to hot-reload at runtime.",
+      "pub_items": [
+        "struct Theme",
+        "fn dark",
+        "fn light",
+        "fn with_font",
+        "fn with_mono_font",
+        "fn apply_hex",
+        "struct ThemeColors",
+        "fn dark",
+        "fn light",
+        "struct ThemeMetrics",
+        "struct ThemeFonts",
+        "fn ui",
+        "fn mono"
+      ]
+    }
+  ],
+  "key_types": [
+    "ClaudeMessage",
+    "ClaudeClient",
+    "SkillAction",
+    "Skills",
+    "AiSystemConfig",
+    "WorkspaceContext",
+    "ModuleSummary",
+    "AiSystem",
+    "ChatMessage",
+    "OpenAiClient",
+    "Patch",
+    "PlanStep",
+    "Routing",
+    "RefContext",
+    "Role",
+    "Message",
+    "ChatPanel",
+    "RunKind",
+    "StyledRun",
+    "InputFieldConfig",
+    "InputFieldHandle",
+    "InputField",
+    "App",
+    "Theme",
+    "ThemeColors",
+    "ThemeMetrics",
+    "ThemeFonts"
+  ]
+}

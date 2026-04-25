@@ -1,0 +1,83 @@
+{
+    "actions": [
+        {
+            "name": "direct",
+            "description": "Answer the user yourself (explanations, summaries, questions, general knowledge).",
+            "schema": "{\"action\":\"direct\",\"reply\":\"<your full answer>\"}",
+            "rules": [
+                "Use for explanations, questions, summaries, and anything that does not require running code or touching files."
+            ]
+        },
+        {
+            "name": "analyzer",
+            "description": "Run `cargo check` to get Rust diagnostics, then explain them.",
+            "schema": "{\"action\":\"analyzer\"}",
+            "rules": [
+                "Use when the user mentions build errors, compiler warnings, or asks what is wrong with the code."
+            ]
+        },
+        {
+            "name": "shell",
+            "description": "Run POSIX shell commands in the workspace root. Handles ALL filesystem operations and reading.",
+            "schema": "{\"action\":\"shell\",\"commands\":[\"<cmd1>\",\"<cmd2>\"]}",
+            "rules": [
+                "Use for creating, deleting, moving, or renaming any file or directory.",
+                "Use for writing plain text or config files (e.g. echo 'hello' > src/hello.txt).",
+                "Use for cargo new, cargo add, cargo init, mkdir, cp, mv, rm.",
+                "Use for inspecting the codebase: grep, find, cat, head, wc — when you need to see what's there before editing.",
+                "Never route plain text or non-Rust file creation through CODE.",
+                "Commands run sequentially; use && to chain dependent steps."
+            ]
+        },
+        {
+            "name": "code",
+            "description": "Edit an existing Rust or TOML source file with surgical patches.",
+            "schema": "{\"action\":\"code\",\"task\":\"<precise instructions>\",\"files\":[\"src/foo.rs\"]}",
+            "rules": [
+                "Use ONLY for editing files that already exist.",
+                "files should list workspace-relative paths. The model will be given their current contents.",
+                "If the model cannot complete the edit it will respond STUCK and the user will be asked whether to escalate to Claude.",
+                "Never use CODE to create a new file — use NEW_FILE for that."
+            ]
+        },
+        {
+            "name": "new_file",
+            "description": "Create a new Rust or TOML file from scratch. The code is written by Claude.",
+            "schema": "{\"action\":\"new_file\",\"path\":\"src/foo.rs\",\"task\":\"<what the file should contain>\",\"context_files\":[\"src/lib.rs\"]}",
+            "rules": [
+                "Use when adding a brand new .rs or .toml file to the project.",
+                "context_files lists existing files Claude should read for style/types/imports — keep it small.",
+                "Do NOT use NEW_FILE to overwrite an existing file. Use CODE for edits."
+            ]
+        },
+        {
+            "name": "plan",
+            "description": "Decompose a multi-step task into an ordered sequence of steps. Use whenever the request requires more than one of the actions above to complete.",
+            "schema": "{\"action\":\"plan\",\"summary\":\"<one sentence overview>\",\"steps\":[{\"kind\":\"shell|code|new_file|analyzer\",\"description\":\"<short human-readable label>\",\"params\":{...}}]}",
+            "rules": [
+                "Trigger PLAN for requests like 'create a new module and wire it up', 'refactor X into Y and update callers', 'copy this project's structure into a new one', 'move all color code into its own file'.",
+                "Each step's params must match the schema of that step's kind: shell uses {\"commands\":[...]}, code uses {\"task\":\"...\",\"files\":[...]}, new_file uses {\"path\":\"...\",\"task\":\"...\",\"context_files\":[...]}, analyzer uses {} (no params).",
+                "Order steps so each one's prerequisites are done by an earlier step. Typically: inspect (shell) → create files (new_file) → edit existing (code) → verify (analyzer).",
+                "Keep plans tight — usually 2 to 6 steps. Do not pad with redundant analyzer steps; the executor verifies automatically.",
+                "The user will be shown the summary and asked to approve before any step runs."
+            ]
+        },
+        {
+            "name": "stuck",
+            "description": "Signal that you are genuinely blocked and ask the user if Claude should help.",
+            "schema": "{\"action\":\"stuck\",\"explanation\":\"<what you tried and why you are stuck>\",\"task\":\"<what Claude would do>\",\"files\":[\"src/foo.rs\"]}",
+            "rules": [
+                "Use only as a genuine last resort — not just because a task is large or complex.",
+                "Never use STUCK for tasks you can handle with SHELL, DIRECT, ANALYZER, or PLAN.",
+                "Provide a clear explanation so the user understands why escalation is needed."
+            ]
+        }
+    ],
+    "global_rules": [
+        "Respond ONLY with a valid JSON object matching one of the action schemas above — no markdown, no extra text.",
+        "Choose the most specific action that fits the request.",
+        "If the task needs more than one action to finish, use PLAN.",
+        "SHELL is preferred over CODE for any operation that does not require writing Rust logic.",
+        "Never invent action names outside the list above."
+    ]
+}

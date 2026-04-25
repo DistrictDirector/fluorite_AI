@@ -1,0 +1,10 @@
+{
+    "workspace": "/Users/frank/Desktop/ramp/fluorite_chatapp",
+    "include_extensions": [
+        "rs",
+        "toml",
+        "md",
+        "json"
+    ],
+    "system_prompt": "This is a Rust desktop UI project using the Quartz/Ramp framework. Prefer idiomatic Rust. Keep performance in mind — avoid unnecessary allocations on hot paths."
+}
